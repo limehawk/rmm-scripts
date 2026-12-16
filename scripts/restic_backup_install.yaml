@@ -1,0 +1,42 @@
+name: restic_backup_install.ps1
+description: Installs Restic and schedules a daily backup to a USB drive, B2 or S3
+language: PowerShell
+tags:
+- Backup
+- Software
+- Windows
+runAs: SYSTEM_USER
+timeout: 30
+readme: |
+  Purpose
+  -------
+  Sets up a daily file backup on any Windows computer. The backup goes to an external drive, Backblaze B2 or S3-compatible storage. Per-client settings come from Level custom fields, so the same script works for every client. It is safe to run again: it keeps the existing backup and its history.
+
+  Usage Notes
+  -----------
+  - Runs daily at 12:00, or when the computer is next on
+  - Keeps 14 daily, 8 weekly and 12 monthly versions
+  - Skips AppData, temp files and OneDrive files that are online only
+  - Includes open files through a Windows shadow copy
+  - Creates the backup only if there is none, and never changes an existing password
+  - Runs the first backup and waits up to 20 minutes for the result
+  - Checks the stored data and updates Restic every day
+
+  Requirements
+  ------------
+  - Windows 10/11 or Windows Server 2016+, 64-bit
+  - Level custom field cf_restic_destination: drive:NAME, b2:BUCKET or s3:https://ENDPOINT/BUCKET
+  - Level custom field cf_restic_password: 12 characters or more, saved in 1Password first
+  - Cloud only: cf_restic_key_id and cf_restic_key_secret
+  - Optional: cf_restic_folders, separated by semicolons (default is every user's folder)
+  - RESTIC tag on the device to get alerts
+
+  Security
+  --------
+  - Password and cloud keys are stored on the device, readable only by SYSTEM and Administrators
+  - Mark the password and key custom fields admin-only in Level
+favourite: false
+shared: false
+scriptId: '6720104393029890048'
+lastPushedChecksum: sha256:c09fd6b042b511b6
+lastPushedMetaChecksum: sha256:3489af1328dd8afb

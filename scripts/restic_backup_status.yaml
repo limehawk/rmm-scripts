@@ -1,0 +1,26 @@
+name: restic_backup_status.ps1
+description: Reports whether the Restic backup is OK, FAILED or STALE
+language: PowerShell
+tags:
+- Backup
+- Software
+- Windows
+runAs: SYSTEM_USER
+timeout: 1
+readme: |
+  Purpose
+  -------
+  Tells a Level script monitor whether the backup set up by restic_backup_install.ps1 is healthy. It only reads two small files and never runs a backup.
+
+  Usage Notes
+  -----------
+  - Prints one line: OK, FAILED or STALE
+  - STALE means no good backup in 48 hours
+  - The Level policy "Restic Backup" alerts on FAILED (warning) and STALE (critical)
+
+  Requirements
+  ------------
+  - Runs as SYSTEM from a Level script monitor
+  - RESTIC tag on the device
+favourite: false
+shared: false

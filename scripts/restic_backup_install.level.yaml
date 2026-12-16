@@ -1,5 +1,5 @@
-name: restic_b2_backup_install.ps1
-description: Installs Restic, configures B2 repository, schedules daily backups
+name: restic_backup_install.ps1
+description: Installs Restic and schedules a daily backup to a USB drive, B2 or S3
 shell: POWERSHELL
 runAs: SYSTEM
 timeout: 1800
