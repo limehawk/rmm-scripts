@@ -21,6 +21,7 @@ readme: |
   - Creates the backup only if there is none, and never changes an existing password
   - Runs the first backup and waits up to 20 minutes for the result
   - Checks the stored data and updates Restic every day
+  - Logs where each backup was saved, and only uses the drive it was set up with
 
   Requirements
   ------------
@@ -29,7 +30,7 @@ readme: |
   - Level custom field cf_restic_password: 12 characters or more, saved in 1Password first
   - Cloud only: cf_restic_key_id and cf_restic_key_secret
   - Optional: cf_restic_folders, separated by semicolons (default is every user's folder)
-  - RESTIC tag on the device to get alerts
+  - Run it with the Level automation "Install Restic Backup", which also adds the RESTIC tag for alerts
 
   Security
   --------

@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 ███████╗██║██║ ╚═╝ ██║███████╗██║  ██║██║  ██║╚███╔███╔╝██║  ██╗
 ╚══════╝╚═╝╚═╝     ╚═╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚══╝╚══╝ ╚═╝  ╚═╝
 ================================================================================
- SCRIPT   : Restic Backup Status                                         v1.0.0
+ SCRIPT   : Restic Backup Status                                         v1.1.0
  AUTHOR   : Limehawk.io
  DATE     : December 2026
  USAGE    : .\restic_backup_status.ps1
@@ -64,11 +64,12 @@ $ErrorActionPreference = 'Stop'
 
  EXAMPLE RUN
 
-   OK: last good backup 2026-12-16T17:25:05.4813208-05:00
+   OK: last good backup 2026-12-16T17:25:05-05:00, saved to E:\restic_backup (My Passport)
 
 --------------------------------------------------------------------------------
  CHANGELOG
 --------------------------------------------------------------------------------
+ 2026-12-16 v1.1.0 Shows where the last good backup was saved
  2026-12-16 v1.0.0 Initial release
 ================================================================================
 #>
@@ -81,11 +82,14 @@ Set-StrictMode -Version Latest
 
 $problems    = @()
 $lastSuccess = $null
+$savedTo     = ''
 
 if (Test-Path "$installDir\Logs\backup.log") {
     $last = Get-Content "$installDir\Logs\backup.log" |
         Select-String ' (BACKUP-OK|BACKUP-FAILED|CHECK-OK|CHECK-FAILED) ' | Select-Object -Last 1
     if ("$last" -match '(BACKUP|CHECK)-FAILED') { $problems += "FAILED: $last" }
+    $saved = Get-Content "$installDir\Logs\backup.log" | Select-String ' BACKUP-OK (saved to .+)$' | Select-Object -Last 1
+    if ($saved) { $savedTo = ", $($saved.Matches[0].Groups[1].Value)" }
 }
 if (Test-Path "$installDir\last-success.txt") {
     $lastSuccess = (Get-Content "$installDir\last-success.txt" -Raw).Trim()
@@ -98,5 +102,5 @@ if (-not $lastSuccess) {
 }
 
 if ($problems.Count -gt 0) { Write-Host ($problems -join ' | ') }
-else { Write-Host "OK: last good backup $lastSuccess" }
+else { Write-Host "OK: last good backup $lastSuccess$savedTo" }
 exit 0

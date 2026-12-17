@@ -14,7 +14,7 @@ readme: |
 
   Usage Notes
   -----------
-  - Prints one line: OK, FAILED or STALE
+  - Prints one line: OK (with where the backup was saved), FAILED or STALE
   - STALE means no good backup in 48 hours
   - The Level policy "Restic Backup" alerts on FAILED (warning) and STALE (critical)
 

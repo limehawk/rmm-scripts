@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 ███████╗██║██║ ╚═╝ ██║███████╗██║  ██║██║  ██║╚███╔███╔╝██║  ██╗
 ╚══════╝╚═╝╚═╝     ╚═╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚══╝╚══╝ ╚═╝  ╚═╝
 ================================================================================
- SCRIPT   : Restic Backup Install                                        v2.0.0
+ SCRIPT   : Restic Backup Install                                        v2.1.0
  AUTHOR   : Limehawk.io
  DATE     : December 2026
  USAGE    : .\restic_backup_install.ps1
@@ -71,12 +71,18 @@ $ErrorActionPreference = 'Stop'
    updates Restic. Open files are included through a Windows shadow copy. If some
    files cannot be read, the rest is still saved and the alert gives the count.
 
+   The log shows where each backup was saved. A drive is recognized by the ID of
+   the backup on it, so a changed drive letter is fine, and a different drive that
+   also holds a Restic backup is never used.
+
  PREREQUISITES
 
    - Windows 10/11 or Windows Server 2016+, 64-bit
    - Runs as SYSTEM from Level
    - For a drive destination, the drive is connected and has a name
-   - To get alerts, add the RESTIC tag to the device in Level
+   - Run it with the Level automation "Install Restic Backup". That also adds the
+     RESTIC tag, which turns on the alerts. If you run the script by itself, add
+     the tag by hand
 
  SECURITY NOTES
 
@@ -118,7 +124,7 @@ $ErrorActionPreference = 'Stop'
 
    [RUN] FIRST BACKUP
    ==============================================================
-     2026-12-16 17:25:05 BACKUP-OK snapshot saved
+     2026-12-16 17:25:05 BACKUP-OK saved to E:\restic_backup (My Passport)
      2026-12-16 17:25:10 CHECK-OK backup storage verified
 
    [OK] FINAL STATUS
@@ -131,6 +137,8 @@ $ErrorActionPreference = 'Stop'
 --------------------------------------------------------------------------------
  CHANGELOG
 --------------------------------------------------------------------------------
+ 2026-12-16 v2.1.0 Daily run only uses the backup it was set up with, and logs
+                   where it saved. Documents the Level automation
  2026-12-16 v2.0.0 Renamed from restic_b2_backup_install. Adds external drive and
                    S3 destinations, Level custom fields, OneDrive folders, open
                    files, storage checks and automatic Restic updates
@@ -264,12 +272,17 @@ $c = Get-Content "$d\config.json" -Raw | ConvertFrom-Json
 $env:RESTIC_PASSWORD_FILE = "$d\password.txt"; $env:RESTIC_CACHE_DIR = "$d\cache"
 $isDrive = $c.repository -like 'drive:*'
 if ($isDrive) {
-    # The drive letter can change, so find the drive that holds the backup
-    $folder = $c.repository.Substring(6)
-    $repo = Get-Volume | Where-Object DriveLetter | ForEach-Object { "$($_.DriveLetter):\$folder" } | Where-Object { Test-Path "$_\config" } | Select-Object -First 1
+    # The drive letter can change, so find the drive by the ID of the backup on it
+    $folder = $c.repository.Substring(6); $repo = $null
+    foreach ($v in Get-Volume | Where-Object DriveLetter) {
+        $try = "$($v.DriveLetter):\$folder"
+        if (-not (Test-Path "$try\config")) { continue }
+        $id = "$(& $exe -r $try cat config 2>$null)" -replace '(?s)^.*"id":\s*"([0-9a-f]+)".*$', '$1'
+        if ($id -eq $c.repositoryId) { $repo = $try; $where = "$try ($($v.FileSystemLabel))"; break }
+    }
     if (-not $repo) { Log 'BACKUP-FAILED' 'the backup drive is not connected'; exit 1 }
 } else {
-    $repo = $c.repository
+    $repo = $c.repository; $where = $repo
     $env:B2_ACCOUNT_ID = $c.keyId; $env:B2_ACCOUNT_KEY = $c.keySecret
     $env:AWS_ACCESS_KEY_ID = $c.keyId; $env:AWS_SECRET_ACCESS_KEY = $c.keySecret
 }
@@ -285,7 +298,7 @@ $rc = $LASTEXITCODE; LogTail $out 25
 # Exit code 3 means the backup was saved, but some files could not be read
 $partial = $rc -eq 3; $unread = @($out -match '^error: ').Count
 if ($rc -notin 0, 3) { Log 'BACKUP-FAILED' "restic backup exit code $rc"; exit 1 }
-Log 'BACKUP-OK' 'snapshot saved'; Set-Content "$d\last-success.txt" (Get-Date -Format o)
+Log 'BACKUP-OK' "saved to $where"; Set-Content "$d\last-success.txt" (Get-Date -Format o)
 
 $out = & $exe forget --host $c.host --tag daily --group-by host --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) { LogTail $out 10; Log 'CLEANUP-FAILED' 'old versions were not removed' }
@@ -390,12 +403,15 @@ try {
     } else {
         Write-Host "  Opened the existing backup"
     }
+    if ((Invoke-Restic @('cat', 'config')).Text -notmatch '"id":\s*"([0-9a-f]+)"') { throw 'Could not read the ID of the backup' }
+    $repoId = $Matches[1]
 
     # ==== SCHEDULE ====
     Write-Section 'RUN' 'SCHEDULE'
     $utf8 = New-Object Text.UTF8Encoding $false
     $config = [ordered]@{
-        destination = $destination; repository = $repoValue; host = $hostLabel
+        destination = $destination; repository = $repoValue; repositoryId = $repoId
+        host = $hostLabel
         folders = $folders; keyId = $cloudKeyId; keySecret = $cloudKeySecret
     }
     [IO.File]::WriteAllText("$installDir\password.txt", $repoPassword, $utf8)
@@ -448,6 +464,6 @@ try {
 
 Write-Section 'OK' 'FINAL STATUS'
 Write-Host "  Result : SUCCESS"
-Write-Host "  Alerts : Add the RESTIC tag to this device in Level"
+Write-Host "  Alerts : Need the RESTIC tag in Level (the Install Restic Backup automation adds it)"
 Write-Section 'OK' 'SCRIPT COMPLETED'
 exit 0
